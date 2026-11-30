@@ -1,5 +1,6 @@
 package io.github.fate_grand_automata.runner
 
+import io.github.fga.automation.AppleType
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.RefillResourceEnum
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
@@ -70,19 +71,28 @@ class ScriptRunPreferences(
 private class AutomationServerPreferences(private val request: BattleRunRequest) : IPerServerConfigPrefs {
     override val server = request.server
     override var selectedAutoSkillKey = request.configId
+    private val budget = request.appleBudget
+    private val apple = when (budget?.type) {
+        AppleType.Copper -> RefillResourceEnum.Copper
+        AppleType.Blue -> RefillResourceEnum.Bronze // upstream names its blue apple Bronze
+        AppleType.Silver -> RefillResourceEnum.Silver
+        AppleType.Gold -> RefillResourceEnum.Gold
+        null -> null
+    }
     override var rainbowApple = 0
-    override var goldApple = 0
-    override var silverApple = 0
-    override var blueApple = 0
-    override var copperApple = 0
-    override var currentAppleCount = 0
-    override var selectedApple = RefillResourceEnum.Copper
+    override var goldApple = budget?.takeIf { it.type == AppleType.Gold }?.count ?: 0
+    override var silverApple = budget?.takeIf { it.type == AppleType.Silver }?.count ?: 0
+    override var blueApple = budget?.takeIf { it.type == AppleType.Blue }?.count ?: 0
+    override var copperApple = budget?.takeIf { it.type == AppleType.Copper }?.count ?: 0
+    override var currentAppleCount = budget?.count ?: 0
+        set(value) { require(value in 0..field); field = value }
+    override var selectedApple = apple ?: RefillResourceEnum.Copper
     override var waitForAPRegen: Boolean
         get() = false
         set(value) { require(!value) { "Automation cannot wait for AP" } }
-    override val resources = emptyList<RefillResourceEnum>()
+    override val resources = listOfNotNull(apple)
     override fun updateResources(resources: Set<RefillResourceEnum>) {
-        require(resources.isEmpty()) { "Automation cannot enable refills" }
+        require(resources == this.resources.toSet()) { "Task apple type is frozen" }
     }
     override var shouldLimitRuns = true
     override var limitRuns = if (request.limits.shouldLimitRuns) request.limits.limitRuns else 1

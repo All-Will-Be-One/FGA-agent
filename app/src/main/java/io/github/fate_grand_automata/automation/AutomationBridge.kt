@@ -203,7 +203,7 @@ object AutomationBridge {
                         }
                         val request=try {
                             runner.automationRequest(run.configId,run.limits.maxRuns,run.limits.timeoutSeconds,
-                                SystemClock.elapsedRealtime()+remaining).copy(decisionMode=run.decisionMode)
+                                SystemClock.elapsedRealtime()+remaining).copy(decisionMode=run.decisionMode, appleBudget=run.limits.appleBudget)
                         } catch(e:Exception) {
                             callback.rejected((e as? BattleRunValidationException)?.code ?: "InvalidConfiguration",e.message ?: "Invalid native battle configuration")
                             return@post
@@ -314,7 +314,7 @@ object AutomationBridge {
                     })
                     put("regions",JsonArray(listOf("CN","JP","NA","TW","KR").map(::JsonPrimitive)))
                     put("transport","adb-shell-content-provider");put("callerPolicy","own_uid_or_shell_2000")
-                    put("resources","none");put("resumeAfterProcessDeath",false)
+                    put("appleBudgetVersion",1);put("resources","optional_bounded_apples");put("resumeAfterProcessDeath",false)
                 }
             },{
                 automationConfigurations(prefs.battleConfigs,{ config ->

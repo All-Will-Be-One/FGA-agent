@@ -8,6 +8,7 @@ import io.github.fate_grand_automata.scripts.models.AutoSkillCommand
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
 import io.github.fate_grand_automata.scripts.prefs.IPerServerConfigPrefs
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
+import io.github.fga.automation.AppleBudget
 import javax.inject.Inject
 
 /** The same launch settings are used by the interactive launcher and the local automation API. */
@@ -21,7 +22,8 @@ data class BattleRunRequest(
     val timeoutSeconds: Long? = null,
     /** Android elapsedRealtime deadline supplied by the bridge, including time queued to start. */
     val startDeadlineElapsedRealtimeMillis: Long? = null,
-    val decisionMode: String = "script"
+    val decisionMode: String = "script",
+    val appleBudget: AppleBudget? = null
 )
 
 data class BattleRunLimits(
@@ -110,7 +112,7 @@ class BattleRunRequestHandler @Inject constructor(private val prefs: IPreference
             requireValid(request.resetCompletedRuns, "InvalidReset", "Automation must reset the completed run count")
             requireValid(RefillResourceEnum.SQ !in request.refills.resources,
                 "ForbiddenSaintQuartz", "Saint Quartz refills are not allowed by automation")
-            requireValid(request.refills.resources.isEmpty(), "ForbiddenRefills", "Refills are not allowed by automation")
+            requireValid(request.refills.resources.isEmpty(), "ForbiddenRefills", "Automation refills require a task apple budget")
             requireValid(!request.waitForApRegen, "ForbiddenApWait", "AP regeneration waits are not allowed by automation")
             // The external Smart path never executes legacy auto-skill commands.
             if (request.decisionMode == "script") {

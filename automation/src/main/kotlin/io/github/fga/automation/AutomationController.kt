@@ -7,8 +7,16 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
 
+@Serializable
+enum class AppleType { Copper, Blue, Silver, Gold }
+
+@Serializable
+data class AppleBudget(val type: AppleType, val count: Int) {
+    init { require(count in 1..999) { "appleBudget.count must be 1..999" } }
+}
+
 /** No game logic or coordinates: durable high-level ownership and RPC only. */
-@Serializable data class RunLimits(val maxRuns:Int, val timeoutSeconds:Long, val stopOnApEmpty:Boolean=false) {
+@Serializable data class RunLimits(val maxRuns:Int, val timeoutSeconds:Long, val stopOnApEmpty:Boolean=false, val appleBudget:AppleBudget?=null) {
     fun validate() {
         require(maxRuns in 1..100) { "maxRuns must be 1..100" }
         require(timeoutSeconds in 10..7200) { "timeoutSeconds must be 10..7200" }
@@ -252,6 +260,14 @@ class RpcDispatcher(private val controller:AutomationController,private val capa
     private val diagnostic:(()->JsonObject)?=null,
     private val partyEditor:((String,JsonObject)->JsonObject)?=null,
     private val externalPlans:((String,JsonObject)->JsonObject)?=null) {
+    private fun runLimits(value: JsonElement): RunLimits {
+        value.jsonObject["appleBudget"]?.let { budget ->
+            val count = budget.jsonObject["count"] as? JsonPrimitive
+            require(count != null && !count.isString && count.intOrNull != null) { "appleBudget.count must be an integer" }
+        }
+        return Json.decodeFromJsonElement<RunLimits>(value)
+    }
+
     fun request(text:String):String = try {
         if(text.toByteArray().size>65536) throw RpcFailure("RequestTooLarge","Request exceeds 64KiB")
         val q=Json.parseToJsonElement(text).jsonObject
@@ -267,7 +283,7 @@ class RpcDispatcher(private val controller:AutomationController,private val capa
                 ?: throw RpcFailure("UnsupportedCapability","Native capture diagnostic is unavailable")
             "party.rebuild","party.apply","party.status" -> partyEditor?.invoke(op,q)
                 ?: throw RpcFailure("UnsupportedCapability","Native party editor is unavailable")
-            "start" -> controller.snapshotJson(controller.start(s("requestId"),s("configId"),Json.decodeFromJsonElement<RunLimits>(q.getValue("limits")),q["decisionMode"]?.jsonPrimitive?.content ?: "script"))
+            "start" -> controller.snapshotJson(controller.start(s("requestId"),s("configId"),runLimits(q.getValue("limits")),q["decisionMode"]?.jsonPrimitive?.content ?: "script"))
             "status" -> controller.snapshotJson(controller.status(q["runId"]?.jsonPrimitive?.content,q["requestId"]?.jsonPrimitive?.content))
             "pause","resume","stop" -> controller.snapshotJson(controller.control(s("runId"),s("requestId"),op))
             "events" -> controller.events(s("runId"),q["afterSequence"]?.jsonPrimitive?.long ?: 0)

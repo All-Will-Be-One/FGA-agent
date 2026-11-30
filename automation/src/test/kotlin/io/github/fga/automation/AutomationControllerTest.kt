@@ -7,6 +7,26 @@ import java.util.concurrent.Executors
 import kotlinx.serialization.json.*
 
 class AutomationControllerTest {
+    @Test fun appleBudgetIsValidatedAndPartOfThePersistedStartIdentity() {
+        val backend = Backend()
+        val c = controller(backend = backend)
+        val rpc = RpcDispatcher(c, { buildJsonObject {} }, { buildJsonObject {} })
+        fun start(budget: String) = Json.parseToJsonElement(rpc.request(
+            """{"op":"start","protocolVersion":1,"requestId":"r","configId":"c","limits":{"maxRuns":7,"timeoutSeconds":60,"appleBudget":$budget}}"""
+        )).jsonObject
+        for (invalid in listOf("""{"type":"SQ","count":1}""", """{"type":"Gold","count":0}""",
+            """{"type":"Gold","count":1000}""", """{"type":"Gold","count":"2"}""")) {
+            assertEquals(false, start(invalid)["ok"]?.jsonPrimitive?.boolean)
+        }
+        assertTrue(backend.starts.isEmpty())
+        val valid = """{"type":"Gold","count":2}"""
+        assertEquals(true, start(valid)["ok"]?.jsonPrimitive?.boolean)
+        assertEquals(true, start(valid)["ok"]?.jsonPrimitive?.boolean)
+        assertEquals(false, start(valid.replace("2", "3"))["ok"]?.jsonPrimitive?.boolean)
+        assertEquals(1, backend.starts.size)
+        assertEquals(AppleBudget(AppleType.Gold, 2), c.status(requestId="r").limits.appleBudget)
+    }
+
     @Test fun diagnosticDoesNotStartBattleOrChangeControllerState() {
         val backend = Backend()
         val c = controller(backend = backend)

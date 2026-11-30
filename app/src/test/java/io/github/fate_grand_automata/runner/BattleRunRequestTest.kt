@@ -1,5 +1,7 @@
 package io.github.fate_grand_automata.runner
 
+import io.github.fga.automation.AppleBudget
+import io.github.fga.automation.AppleType
 import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.RefillResourceEnum
 import io.github.fate_grand_automata.scripts.prefs.IBattleConfig
@@ -194,6 +196,27 @@ class BattleRunRequestTest {
             f.handler.apply(f.request(), BattleRunPolicy.Automation)
         }.code)
         assertTrue(f.writes.isEmpty())
+    }
+
+    @Test
+    fun `explicit budget controls the upstream refill counter only for this run`() {
+        val mapping = mapOf(AppleType.Copper to RefillResourceEnum.Copper, AppleType.Blue to RefillResourceEnum.Bronze,
+            AppleType.Silver to RefillResourceEnum.Silver, AppleType.Gold to RefillResourceEnum.Gold)
+        for ((type, resource) in mapping) for (mode in listOf("smart", "script")) {
+            val f = Fixture()
+            val req = f.request().copy(appleBudget = AppleBudget(type, 3), decisionMode = mode)
+            val validated = f.handler.validate(req, BattleRunPolicy.Automation)
+            val provider = object : NativeBattleDecisionProvider by DisabledNativeBattleDecisionProvider {
+                override val enabled = mode == "smart"
+            }
+            val local = ScriptRunPreferences.automation(f.prefs, validated, provider).prefs.selectedServerConfigPref
+            assertEquals(listOf(resource), local.resources)
+            assertEquals(3, local.currentAppleCount)
+            local.currentAppleCount -= 3
+            assertEquals(0, local.currentAppleCount)
+            assertFailsWith<IllegalArgumentException> { local.currentAppleCount = 4 }
+            assertTrue(f.serverPrefs.resources.isEmpty())
+        }
     }
 
     @Test

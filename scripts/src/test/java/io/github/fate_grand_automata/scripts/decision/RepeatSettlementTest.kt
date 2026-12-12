@@ -37,7 +37,7 @@ class RepeatSettlementTest {
         val battle = Battle(api, mockk(relaxed = true), state, config, mockk(), mockk(),
             mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
         return AutoBattle(mockk(), api, state, battle, mockk(), mockk(), PartySelection(api, config),
-            mockk(), mockk(), mockk(relaxed = true), mockk(), mockk(relaxed = true))
+            mockk(), mockk(), mockk(relaxed = true), mockk(), mockk(relaxed = true), servantTracker = mockk(relaxed = true))
     }
 
     @Test fun `last run finishes even when starting mid battle without party verification`() {

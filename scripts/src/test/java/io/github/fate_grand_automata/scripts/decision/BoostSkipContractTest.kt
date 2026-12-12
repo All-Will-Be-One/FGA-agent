@@ -24,7 +24,7 @@ class BoostSkipContractTest {
         every { locations.locate(BoostItem.Enabled.Skip) } returns skip
         val battle = AutoBattle(mockk(relaxed = true), api, BattleState(), mockk(relaxed = true),
             mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-            mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true))
+            mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), servantTracker = mockk(relaxed = true))
         AutoBattle::class.java.getDeclaredMethod("useBoostItem").apply { isAccessible = true }.invoke(battle)
         verify(exactly = 1) { with(api) { skip.click(1) } }
         verify(exactly = 0) { locations.locate(BoostItem.Enabled.BoostItem1) }
@@ -43,7 +43,7 @@ class BoostSkipContractTest {
         every { locations.locate(BoostItem.Enabled.Skip) } returns skip
         val battle=AutoBattle(mockk(relaxed=true),api,BattleState(),mockk(relaxed=true),
             mockk(relaxed=true),mockk(relaxed=true),party,mockk(relaxed=true),
-            mockk(relaxed=true),mockk(relaxed=true),mockk(relaxed=true),mockk(relaxed=true))
+            mockk(relaxed=true),mockk(relaxed=true),mockk(relaxed=true),mockk(relaxed=true), servantTracker = mockk(relaxed = true))
         AutoBattle::class.java.getDeclaredMethod("startQuest").apply { isAccessible=true }.invoke(battle)
         verifyOrder { party.selectParty(); with(api) { start.click(1); 2.seconds.wait(true); skip.click(1) } }
         verify(exactly=0) { locations.locate(BoostItem.Enabled.BoostItem1) }

@@ -13,7 +13,12 @@ import io.github.lib_automata.dagger.ScriptScope
 import kotlinx.coroutines.runBlocking
 import timber.log.Timber
 import javax.inject.Inject
-import kotlin.math.*
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Class to perform gestures using Android's [AccessibilityService].
@@ -21,7 +26,7 @@ import kotlin.math.*
 @ScriptScope
 class AccessibilityGestures @Inject constructor(
     private val gesturePrefs: IGesturesPreferences,
-    private val wait: Waiter
+    private val wait: Waiter,
 ) : GestureService {
     private val drain = GestureDrainTracker()
     val isInputQuiescent: Boolean get() = drain.isQuiescent()
@@ -46,7 +51,7 @@ class AccessibilityGestures @Inject constructor(
         val swipeStroke = GestureDescription.StrokeDescription(
             swipePath,
             0,
-            gesturePrefs.swipeDuration.inWholeMilliseconds
+            gesturePrefs.swipeDuration.inWholeMilliseconds,
         )
         performGesture(swipeStroke)
 
@@ -80,7 +85,7 @@ class AccessibilityGestures @Inject constructor(
             mouseDownPath,
             0,
             200L,
-            true
+            true,
         ).also {
             performGesture(it, willContinue = true)
         }
@@ -100,7 +105,7 @@ class AccessibilityGestures @Inject constructor(
                 swipePath,
                 swipeDelay,
                 swipeDuration,
-                true
+                true,
             ).also {
                 performGesture(it, isContinuation = true, willContinue = true)
             }
@@ -115,7 +120,7 @@ class AccessibilityGestures @Inject constructor(
             mouseUpPath,
             1,
             400L,
-            false
+            false,
         ).also {
             performGesture(it, isContinuation = true)
         }
@@ -134,7 +139,9 @@ class AccessibilityGestures @Inject constructor(
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             swipe8(start, end)
-        } else swipe7(start, end)
+        } else {
+            swipe7(start, end)
+        }
     }
 
     override fun click(location: Location, times: Int) = runBlocking {
@@ -143,7 +150,7 @@ class AccessibilityGestures @Inject constructor(
         val stroke = GestureDescription.StrokeDescription(
             swipePath,
             gesturePrefs.clickDelay.inWholeMilliseconds,
-            gesturePrefs.clickDuration.inWholeMilliseconds
+            gesturePrefs.clickDuration.inWholeMilliseconds,
         )
 
         Timber.d("click $location x$times")

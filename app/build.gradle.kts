@@ -36,6 +36,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        aidl = true
     }
 
     androidResources {
@@ -125,7 +126,6 @@ dependencies {
     implementation(project(":scripts"))
     implementation(project(":prefs"))
 
-
     implementation(libs.kotlin.stdlib)
 
     implementation(libs.androidx.appcompat)
@@ -141,7 +141,6 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.ktx)
     implementation(libs.lifecycle.viewmodel.savedstate)
     implementation(libs.lifecycle.viewmodel.compose)
-
 
     implementation(libs.kotlinx.serialization.json)
 
@@ -168,8 +167,6 @@ dependencies {
     implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
 
-
-
     implementation(libs.accompanist.permissions)
 
     implementation(libs.google.android.play.update.ktx)
@@ -177,6 +174,9 @@ dependencies {
     implementation(libs.coil.gif)
 
     implementation(libs.reorderable)
+
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
 
     testImplementation(platform(libs.junit.bom)) {
         because("kotlin-test comes with conflicting junit versions")

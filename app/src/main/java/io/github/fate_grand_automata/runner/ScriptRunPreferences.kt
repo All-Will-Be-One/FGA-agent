@@ -14,7 +14,8 @@ import io.github.fate_grand_automata.scripts.decision.DisabledNativeBattleDecisi
 /** Bound per ScriptComponent so native decisions never read a transient UI preference value. */
 class ScriptRunPreferences(
     val prefs: IPreferences,
-    val decisionProvider: NativeBattleDecisionProvider = DisabledNativeBattleDecisionProvider
+    val decisionProvider: NativeBattleDecisionProvider = DisabledNativeBattleDecisionProvider,
+    val useUpstreamShizukuGestures: Boolean = false
 ) {
     companion object {
         fun automation(original: IPreferences, validated: ValidatedBattleRun,

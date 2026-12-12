@@ -34,7 +34,9 @@ import io.github.fate_grand_automata.scripts.entrypoints.AutoLottery
 import io.github.fate_grand_automata.scripts.entrypoints.AutoServantLevel
 import io.github.fate_grand_automata.scripts.entrypoints.AutoSkillUpgrade
 import io.github.fate_grand_automata.scripts.entrypoints.SupportImageMaker
+import io.github.fate_grand_automata.scripts.enums.GameServer
 import io.github.fate_grand_automata.scripts.enums.GameServers
+import io.github.fate_grand_automata.shizuku.ShizukuConnection
 import io.github.fate_grand_automata.scripts.enums.ScriptModeEnum
 import io.github.fate_grand_automata.scripts.models.SkillUpgradeState
 import io.github.fate_grand_automata.scripts.prefs.IPreferences
@@ -90,6 +92,7 @@ class ScriptManager @Inject constructor(
     private val screenshotServiceHolder: ScreenshotServiceHolder,
     private val automationComponentBuilder: ScriptComponentBuilder,
     private val battleRequests: BattleRunRequestHandler,
+    private val shizukuConnection: ShizukuConnection,
     private val completedRuns: CompletedRunsHolder
 ) {
     @Volatile
@@ -105,6 +108,8 @@ class ScriptManager @Inject constructor(
         val listener: NativeAutomationListener? = null
     ) {
         var recording: AutoCloseable? = null
+        var screenshotManager: AutoCloseable? = null
+        var screenshotService: ScreenshotService? = null
         @Volatile var pendingExit: NativeAutomationExit? = null
         @Volatile var pendingInteractiveExit: Exception? = null
         @Volatile var threadStarted = false
@@ -258,6 +263,14 @@ class ScriptManager @Inject constructor(
             return failures
         }
         if (!releaseOcrService()) Timber.w("OCR context cleanup failed after native input stopped")
+        closeOptionalNativeResource({ session.screenshotManager?.close() }) {
+            Timber.w(it, "Run screenshot cache cleanup failed")
+        }
+        session.screenshotManager = null
+        closeOptionalNativeResource({ session.screenshotService?.releaseBetweenRuns() }) {
+            Timber.w(it, "Run screenshot service cleanup failed")
+        }
+        session.screenshotService = null
         runCatching { imageLoader.clearSupportCache() }
             .onFailure { Timber.w(it, "Support cache cleanup failed after native input stopped") }
         if (serviceDestroyed) {
@@ -276,9 +289,18 @@ class ScriptManager @Inject constructor(
         return failures
     }
 
-    private fun bindSessionResources(session: RunSession, entryPoint: ScriptEntryPoint) {
-        session.gestures = entryPoint.gestures().also { gestures ->
-            gestures.observeQuiescence { retryCleanup(session) }
+    private fun bindSessionResources(
+        session: RunSession,
+        entryPoint: ScriptEntryPoint,
+        screenshotService: ScreenshotService,
+        usesShizukuGestures: Boolean = false,
+    ) {
+        session.screenshotService = screenshotService
+        session.screenshotManager = entryPoint.screenshotManager()
+        if (!usesShizukuGestures) {
+            session.gestures = entryPoint.gestures().also { gestures ->
+                gestures.observeQuiescence { retryCleanup(session) }
+            }
         }
         releaseOcrService() // An old resource cleanup failure is diagnostic, as upstream.
         ocrService = entryPoint.ocrService()
@@ -306,6 +328,8 @@ class ScriptManager @Inject constructor(
             runCatching { screenshotServiceHolder.close() }
                 .onFailure { Timber.w(it, "Idle screenshot service cleanup failed") }
             releaseOcrService()
+            runCatching { shizukuConnection.disconnect() }
+                .onFailure { Timber.w(it, "Idle Shizuku cleanup failed") }
             runCatching { imageLoader.clearImageCache() }
                 .onFailure { Timber.w(it, "Idle image cache cleanup failed") }
         }
@@ -413,7 +437,7 @@ class ScriptManager @Inject constructor(
                     .runPreferences(ScriptRunPreferences.automation(preferences, validated, decisions)).build()
                 if (!mayStart(session)) return@prepare
                 val entryPoint = EntryPoints.get(component, ScriptEntryPoint::class.java)
-                bindSessionResources(session, entryPoint)
+                bindSessionResources(session, entryPoint, screenshotService)
                 if (!mayStart(session)) return@prepare
                 runEntryPoint(session, screenshotService) { entryPoint.battle() }
             } catch (e: Exception) {
@@ -730,12 +754,23 @@ class ScriptManager @Inject constructor(
      * @return false if the setting is auto-detect and no FGO app has been detected,
      * in which case the server is left unchanged.
      */
-    private fun updateGameServer(): Boolean {
+    private suspend fun detectFgoServer(usesShizuku: Boolean): GameServer? {
+        if (!usesShizuku) return TapperService.instance?.detectedFgoServer
+        return withContext(Dispatchers.IO) {
+            try {
+                shizukuConnection.call { it.foregroundPackage() }?.let { GameServers.fromPackageName(it) }
+            } catch (e: KnownException) {
+                Timber.e(e, "Failed to detect the foreground game server via Shizuku")
+                null
+            }
+        }
+    }
+
+    private suspend fun updateGameServer(usesShizuku: Boolean): Boolean {
         val server = prefsCore.gameServerRaw.get()
 
         if (server == PrefsCore.GAME_SERVER_AUTO_DETECT) {
-            val detected = TapperService.instance?.detectedFgoServer
-                ?: return false
+            val detected = detectFgoServer(usesShizuku) ?: return false
 
             Timber.d("Using auto-detected Game Server: $detected")
             preferences.gameServer = detected
@@ -767,36 +802,30 @@ class ScriptManager @Inject constructor(
         val session = RunSession(reservation)
         activeSession = session
         scriptState = ScriptState.Starting
-        val isGameServerKnown = updateGameServer()
-
-        if (!isGameServerKnown) {
-            finishSession(session)
-            Timber.w("Game Server: auto-detect found no FGO app, not starting")
-
-            scope.launch {
-                messageBox.show(
-                    context.getString(R.string.p_game_server),
-                    context.getString(
-                        R.string.error_game_server_not_detected,
-                        context.getString(R.string.p_more_options),
-                        context.getString(R.string.p_script_mode_battle),
-                        context.getString(R.string.p_game_server)
-                    )
-                )
-            }
-
-            return
-        }
-
+        val usesShizuku = prefsCore.useShizuku.get()
         uiStateHolder.isPlayButtonEnabled = false
 
         launchPreparation(session) prepare@{
             try {
                 if (!mayStart(session)) return@prepare
+                if (!updateGameServer(usesShizuku)) {
+                    failPreparation(session, "GameServerNotDetected")
+                    if (!serviceDestroyed) messageBox.show(
+                        context.getString(R.string.p_game_server),
+                        context.getString(
+                            R.string.error_game_server_not_detected,
+                            context.getString(R.string.p_more_options),
+                            context.getString(R.string.p_script_mode_battle),
+                            context.getString(R.string.p_game_server),
+                        ),
+                    )
+                    return@prepare
+                }
+                if (!mayStart(session)) return@prepare
                 val scriptComponent = componentBuilder.screenshotService(screenshotService)
-                    .runPreferences(ScriptRunPreferences(preferences)).build()
+                    .runPreferences(ScriptRunPreferences(preferences, useUpstreamShizukuGestures = usesShizuku)).build()
                 val hiltEntryPoint = EntryPoints.get(scriptComponent, ScriptEntryPoint::class.java)
-                bindSessionResources(session, hiltEntryPoint)
+                bindSessionResources(session, hiltEntryPoint, screenshotService, usesShizuku)
                 // Projection startup can fail before delivering its first frame.
                 val detectedMode = hiltEntryPoint.autoDetect().get()
                 if (!mayStart(session)) return@prepare

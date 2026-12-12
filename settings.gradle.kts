@@ -51,4 +51,4 @@ include(":libautomata")
 include(":app")
 include(":automation")
 
-rootProject.name="Fate Grand Automata"
+rootProject.name = "Fate Grand Automata"

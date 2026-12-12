@@ -28,16 +28,13 @@ import io.github.fate_grand_automata.ui.dialog.FgaDialog
 import io.github.fate_grand_automata.ui.prefs.remember
 
 @Composable
-fun PartySelection(
-    config: BattleConfigCore,
-    modifier: Modifier = Modifier
-) {
+fun PartySelection(config: BattleConfigCore, modifier: Modifier = Modifier) {
     var party by config.party.remember()
 
     val dialog = FgaDialog()
 
     dialog.build(
-        color = MaterialTheme.colorScheme.background
+        color = MaterialTheme.colorScheme.background,
     ) {
         title(stringResource(R.string.p_battle_config_party))
 
@@ -46,20 +43,20 @@ fun PartySelection(
             onSelectedChange = {
                 party = it
                 dialog.hide()
-            }
+            },
         )
 
         buttons(
             showCancel = false,
             okLabel = stringResource(R.string.clear).uppercase(),
-            onSubmit = { party = -1 }
+            onSubmit = { party = -1 },
         )
     }
 
     ConfigSummaryCell(
         label = stringResource(R.string.p_battle_config_party),
         onClick = { dialog.show() },
-        modifier = modifier
+        modifier = modifier,
     ) {
         ConfigSummaryValue(
             when (party) {
@@ -86,10 +83,10 @@ private fun PartySelectionItem(
         shape = CircleShape,
         colors = cardColors(
             containerColor = background,
-            contentColor = foreground
+            contentColor = foreground,
         ),
         modifier = Modifier
-            .padding(5.dp)
+            .padding(5.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -103,10 +100,7 @@ private fun PartySelectionItem(
 }
 
 @Composable
-fun PartySelectionDialogContent(
-    selected: Int,
-    onSelectedChange: (Int) -> Unit
-) {
+fun PartySelectionDialogContent(selected: Int, onSelectedChange: (Int) -> Unit) {
     Column {
         Text(
             stringResource(R.string.agent_party_reservation_hint),
@@ -121,7 +115,7 @@ fun PartySelectionDialogContent(
                 Row(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .fillMaxWidth(),
                 ) {
                     chunk.forEach {
                         PartySelectionItem(

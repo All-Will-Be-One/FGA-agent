@@ -28,8 +28,7 @@ class PreferencesModule {
 
     @ScriptScope
     @Provides
-    fun provideSupportPrefs(battleConfig: IBattleConfig): ISupportPreferences =
-        battleConfig.support
+    fun provideSupportPrefs(battleConfig: IBattleConfig): ISupportPreferences = battleConfig.support
 
     @ScriptScope
     @Provides

@@ -17,12 +17,14 @@ import io.github.fate_grand_automata.scripts.locations.IScriptAreaTransforms
 import io.github.fate_grand_automata.scripts.locations.ScriptAreaTransforms
 import io.github.fate_grand_automata.scripts.modules.RealSupportScreen
 import io.github.fate_grand_automata.scripts.modules.SupportScreen
+import io.github.fate_grand_automata.shizuku.ShizukuGestures
 import io.github.lib_automata.GameAreaManager
 import io.github.lib_automata.AutomataApi
 import io.github.lib_automata.GestureService
 import io.github.lib_automata.OcrService
 import io.github.lib_automata.PlatformImpl
 import io.github.lib_automata.dagger.ScriptScope
+import javax.inject.Provider
 
 @Module
 @InstallIn(ScriptComponent::class)
@@ -39,13 +41,17 @@ abstract class ScriptsModule {
         fun provideGameAreaManager(platformImpl: PlatformImpl): GameAreaManager =
             FgoGameAreaManager(
                 gameSizeWithBorders = platformImpl.windowRegion.size,
-                offset = { platformImpl.windowRegion.location }
+            offset = { platformImpl.windowRegion.location },
             )
-    }
 
-    @ScriptScope
-    @Binds
-    abstract fun gestures(gestures: AccessibilityGestures): GestureService
+        @ScriptScope
+        @Provides
+        fun provideGestures(
+            runPreferences: ScriptRunPreferences,
+            accessibilityGestures: Provider<AccessibilityGestures>,
+            shizukuGestures: Provider<ShizukuGestures>,
+        ): GestureService = if (runPreferences.useUpstreamShizukuGestures) shizukuGestures.get() else accessibilityGestures.get()
+    }
 
     @ScriptScope
     @Binds

@@ -11,10 +11,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class PrefsCore @Inject constructor(
-    maker: PrefMaker,
-    @param:ApplicationContext val context: Context
-) {
+class PrefsCore @Inject constructor(maker: PrefMaker, @param:ApplicationContext val context: Context) {
     companion object {
         const val GAME_SERVER_AUTO_DETECT = "auto_detect"
 
@@ -28,7 +25,7 @@ class PrefsCore @Inject constructor(
 
     val gameServerRaw = maker.string(
         "game_server",
-        GAME_SERVER_AUTO_DETECT
+        GAME_SERVER_AUTO_DETECT,
     )
 
     val battleConfigList = maker.stringSet("autoskill_list")
@@ -42,6 +39,7 @@ class PrefsCore @Inject constructor(
     val boostItemSelectionMode = maker.stringAsInt("selected_boost_item", -1)
 
     val useRootForScreenshots = maker.bool("use_root_screenshot")
+    val useShizuku = maker.bool("use_shizuku")
     val recordScreen = maker.bool("record_screen")
     val screenshotDrops = maker.bool("screenshot_drops")
     val screenshotDropsUnmodified = maker.bool("screenshot_drops_unmodified")
@@ -94,19 +92,17 @@ class PrefsCore @Inject constructor(
     val playBtnLocation = maker.serialized(
         "play_btn_location",
         serializer = object : Serializer<Location> {
-            override fun deserialize(serialized: String) =
-                try {
-                    val split = serialized.split(',')
+            override fun deserialize(serialized: String) = try {
+                val split = serialized.split(',')
 
-                    Location(split[0].toInt(), split[1].toInt())
-                } catch (e: Exception) {
-                    Location()
-                }
+                Location(split[0].toInt(), split[1].toInt())
+            } catch (e: Exception) {
+                Location()
+            }
 
-            override fun serialize(value: Location) =
-                "${value.x},${value.y}"
+            override fun serialize(value: Location) = "${value.x},${value.y}"
         },
-        default = Location()
+        default = Location(),
     )
 
     val gameAreaMode = maker.enum("game_area_mode", GameAreaMode.Default)
@@ -129,19 +125,17 @@ class PrefsCore @Inject constructor(
             }
 
             override fun serialize(value: List<GameServer>): String = value.joinToString(separator)
-
-        }
+        },
     )
 
     private val battleConfigMap = mutableMapOf<String, BattleConfigCore>()
 
-    fun forBattleConfig(id: String): BattleConfigCore =
-        battleConfigMap.getOrPut(id) {
-            BattleConfigCore(
-                id,
-                context
-            )
-        }
+    fun forBattleConfig(id: String): BattleConfigCore = battleConfigMap.getOrPut(id) {
+        BattleConfigCore(
+            id,
+            context,
+        )
+    }
 
     fun removeBattleConfig(id: String) = battleConfigMap.remove(id)
 
@@ -151,7 +145,7 @@ class PrefsCore @Inject constructor(
         perServerConfigPrefsMap.getOrPut(gameServer.simple) {
             PerServerConfigPrefsCore(
                 gameServer,
-                context
+                context,
             )
         }
 

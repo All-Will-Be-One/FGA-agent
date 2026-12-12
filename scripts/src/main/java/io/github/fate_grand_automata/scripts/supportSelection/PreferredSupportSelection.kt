@@ -30,7 +30,7 @@ class PreferredSupportSelection @Inject constructor(
     private data class ScrollBarState(
         val topScrollbar: Boolean = false,
         val movedScrollbar: Boolean = false,
-        val bottomScrollbar: Boolean = false
+        val bottomScrollbar: Boolean = false,
     ) {
         fun resultWhenNoMatch(): SupportSelectionResult = when {
             topScrollbar -> SupportSelectionResult.ScrollDown
@@ -90,7 +90,7 @@ class PreferredSupportSelection @Inject constructor(
 
         return ScrollBarState(
             movedScrollbar = images[Images.SupportScrollBarMoved] in locations.support.topScrollbarRegion,
-            bottomScrollbar = images[Images.SupportScrollBarBottom] in locations.support.bottomScrollbarRegion
+            bottomScrollbar = images[Images.SupportScrollBarBottom] in locations.support.bottomScrollbarRegion,
         )
     }
 
@@ -106,6 +106,8 @@ class PreferredSupportSelection @Inject constructor(
             (!supportPrefs.friendsOnly || friendSelection.check(friendNames, bounds))
         ) {
             bounds.region
-        } else null
+        } else {
+            null
+        }
     }
 }

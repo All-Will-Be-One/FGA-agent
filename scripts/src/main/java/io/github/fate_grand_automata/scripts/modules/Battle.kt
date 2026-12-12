@@ -74,7 +74,7 @@ class Battle @Inject constructor(
 
         onTurnStarted()
 
-        if (battleConfig.addRaidTurnDelay){
+        if (battleConfig.addRaidTurnDelay) {
             battleConfig.raidTurnDelaySeconds.seconds.wait()
         }
 
@@ -111,7 +111,7 @@ class Battle @Inject constructor(
         return shuffleChecker.shouldShuffle(
             mode = battleConfig.shuffleCards,
             cards = cards,
-            npUsage = npUsage
+            npUsage = npUsage,
         )
     }
 

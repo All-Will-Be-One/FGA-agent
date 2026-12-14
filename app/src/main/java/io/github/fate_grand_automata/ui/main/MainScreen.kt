@@ -442,7 +442,6 @@ private fun MainScreenContent(
                 )
             }
         }
-        }
 
         OverlayServiceToggleButton(
             serviceStarted = overlayServiceStarted,

@@ -46,6 +46,9 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
     val rootDirName
         get() = dirRoot?.name
 
+    val rootUri
+        get() = dirRoot?.uri
+
     private val recordingFile: DocumentFile
         get() {
             val sdf = SimpleDateFormat("yyyy-MM-dd-HH-mm-ss", Locale.getDefault())
@@ -150,9 +153,8 @@ class StorageProvider @Inject constructor(val prefsCore: PrefsCore, @param:Appli
 
         val files: List<DocumentFile> = if (file.isDirectory) {
             file.listFiles()
-                .takeUnless { it.isEmpty() }
-                ?.filter { it.name != null && !it.name!!.lowercase().contains("nomedia") }
-                ?: throw KnownException(KnownException.Reason.SupportFolderIsEmpty(kind, name))
+                .filter { !it.isDirectory && it.name?.lowercase()?.contains("nomedia") == false }
+                .ifEmpty { throw KnownException(KnownException.Reason.SupportFolderIsEmpty(kind, name)) }
         } else {
             listOf(file)
         }

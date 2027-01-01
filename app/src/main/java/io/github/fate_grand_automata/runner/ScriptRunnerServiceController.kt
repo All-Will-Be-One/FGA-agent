@@ -42,8 +42,7 @@ class ScriptRunnerServiceController @Inject constructor(
         scriptManager.stopScript()
         // Android 10–13 needs the virtual display released before leaving the foreground.
         // ScriptManager retains the borrowed screenshot buffers until the native run drains.
-        runCatching { screenshotServiceHolder.stopMediaProjection() }
-            .onFailure { Timber.w(it, "Unable to stop projection before leaving the foreground") }
+        screenshotServiceHolder.stopMediaProjection()
     }
 
     fun onDestroy() {

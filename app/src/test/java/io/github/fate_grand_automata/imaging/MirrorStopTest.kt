@@ -1,11 +1,12 @@
 package io.github.fate_grand_automata.imaging
 
+import io.github.fate_grand_automata.runner.stopAfterCaptureRelease
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MirrorStopTest {
@@ -46,9 +47,13 @@ class MirrorStopTest {
     fun `teardown can retry a failed display release`() {
         var attempts = 0
         val stop = MirrorStop(Any(), {}) { check(++attempts != 1) }
-        assertFailsWith<IllegalStateException> { stop.stop() }
+        var foreground = true
+        val exitForeground = { foreground = false; true }
+        assertFalse(stopAfterCaptureRelease(stop::stop, exitForeground))
+        assertTrue(foreground)
         assertTrue(stop.requested)
-        stop.stop()
+        assertTrue(stopAfterCaptureRelease(stop::stop, exitForeground))
+        assertFalse(foreground)
         stop.stop()
         assertEquals(2, attempts)
     }

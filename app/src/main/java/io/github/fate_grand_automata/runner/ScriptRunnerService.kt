@@ -9,6 +9,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.AndroidEntryPoint
+import timber.log.Timber
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -31,12 +32,10 @@ class ScriptRunnerService : Service() {
 
         private fun makeServiceIntent(context: Context) = Intent(context, ScriptRunnerService::class.java)
 
-        fun stopService(context: Context): Boolean {
-            instance?.controller?.onStopRequested()
-
-            val intent = makeServiceIntent(context)
-            return context.stopService(intent)
-        }
+        fun stopService(context: Context): Boolean =
+            stopAfterCaptureRelease({ instance?.controller?.onStopRequested() }) {
+                context.stopService(makeServiceIntent(context))
+            }
 
         var mediaProjectionToken: Intent? = null
             set(value) {
@@ -78,4 +77,15 @@ class ScriptRunnerService : Service() {
 
         controller.onScreenConfigChanged()
     }
+}
+
+/** A failed display release can be retried only while this service remains in the foreground. */
+internal fun stopAfterCaptureRelease(release: () -> Unit, stop: () -> Boolean): Boolean {
+    try {
+        release()
+    } catch (e: RuntimeException) {
+        Timber.w(e, "Keeping runner in foreground after capture release failed")
+        return false
+    }
+    return stop()
 }

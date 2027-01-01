@@ -82,6 +82,8 @@ class PreferencesImpl @Inject constructor(val prefs: PrefsCore, private val comp
 
     override val skillDelay by prefs.skillDelay.map { it.milliseconds }
 
+    override val masterSkillDelay by prefs.masterSkillDelay.map { it.milliseconds }
+
     override val screenshotDrops by prefs.screenshotDrops
 
     override val screenshotDropsUnmodified by prefs.screenshotDropsUnmodified

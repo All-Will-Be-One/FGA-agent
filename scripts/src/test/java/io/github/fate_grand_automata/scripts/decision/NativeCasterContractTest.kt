@@ -20,6 +20,7 @@ import io.mockk.verify
 import io.mockk.verifyOrder
 import kotlin.test.Test
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** Replays upstream API calls; these tests do not assert game effect or new dialog recognition. */
@@ -95,6 +96,43 @@ class NativeCasterContractTest {
         one.caster.castServantSkill(Skill.Servant.C1, nativeServantTarget(3))
         verify(exactly = 1) { one.battle.locate(ServantTarget.B) }
         verify(exactly = 1) { with(one.api) { one.targetLocation.click(1) } }
+    }
+
+    @Test
+    fun `only a real NP choice rechecks details after a skill`() {
+        val f = Fixture()
+        every { f.tracker.deployed } returns mapOf(FieldSlot.B to TeamSlot.B, FieldSlot.C to TeamSlot.C)
+        f.caster.castServantSkill(Skill.Servant.B1, ServantTarget.B)
+        f.caster.castServantSkill(Skill.Servant.B1, ServantTarget.SpecialTarget.Choice2OptionA)
+        verify(exactly = 0) { f.tracker.refreshNpCardType(any()) }
+        verify(exactly = 0) { f.tracker.npCardTypeMayHaveChanged(any()) }
+
+        f.caster.castServantSkill(Skill.Servant.B1, ServantTarget.Left)
+        verify(exactly = 1) { f.tracker.refreshNpCardType(FieldSlot.B) }
+        every { with(f.api) { any<Region>().exists(f.attack, any(), any()) } } returns false
+        f.caster.castServantSkill(Skill.Servant.B1, ServantTarget.Right)
+        verify(exactly = 1) { f.tracker.npCardTypeMayHaveChanged(FieldSlot.B) }
+        verify(exactly = 1) { f.tracker.refreshNpCardType(any()) }
+    }
+
+    @Test
+    fun `master menu delay includes the existing click wait`() {
+        for ((total, click) in listOf(1500 to 300, 300 to 300, 300 to 500)) {
+            val f = Fixture()
+            every { f.prefs.masterSkillDelay } returns total.milliseconds
+            every { f.prefs.gestures.clickWaitTime } returns click.milliseconds
+            val remaining = (total - click).coerceAtLeast(0).milliseconds
+            f.caster.castMasterSkill(Skill.Master.A)
+            f.caster.orderChange(AutoSkillAction.OrderChange(OrderChangeMember.Starting.B, OrderChangeMember.Sub.C))
+            verifyOrder {
+                with(f.api) { f.master.masterSkillOpenClick.click(1) }
+                with(f.api) { remaining.wait() }
+                f.master.locate(Skill.Master.A)
+                with(f.api) { f.master.masterSkillOpenClick.click(1) }
+                with(f.api) { remaining.wait() }
+                f.master.locate(Skill.Master.C)
+            }
+        }
     }
 
     @Test

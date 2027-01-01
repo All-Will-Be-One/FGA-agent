@@ -57,6 +57,8 @@ class ImageReaderScreenshotService(private val colorManager: ColorManager, priva
      */
     private var hasFrame = false
 
+    private val mirrorStop = MirrorStop(lock, firstFrame::countDown, mirror::close)
+
     init {
         imageReader.setOnImageAvailableListener(
             { reader ->
@@ -73,7 +75,9 @@ class ImageReaderScreenshotService(private val colorManager: ColorManager, priva
     /**
      * Whether [mirror] is rendering into [imageReader]. False means no frame will ever arrive.
      */
-    val isMirroring = mirror.start(imageReader.surface) { close() }
+    val isMirroring = mirror.start(imageReader.surface) {
+        if (!mirrorStop.requested) close()
+    }
 
     override fun takeScreenshot(): Pattern = synchronized(lock) {
         /*
@@ -83,7 +87,7 @@ class ImageReaderScreenshotService(private val colorManager: ColorManager, priva
          * null images instead of throwing, so this is the only place the script gets to hear
          * about it.
          */
-        if (closed.get()) {
+        if (mirrorStop.requested) {
             throw KnownException(mirror.stoppedReason)
         }
 
@@ -150,13 +154,15 @@ class ImageReaderScreenshotService(private val colorManager: ColorManager, priva
          * close() counts the latch down too, so a mirror stopping mid-wait doesn't
          * leave the script sitting here for the full timeout.
          */
-        if (closed.get()) {
+        if (mirrorStop.requested) {
             throw KnownException(mirror.stoppedReason)
         }
 
         return imageReader.acquireLatestImage()
             ?: throw KnownException(KnownException.Reason.NoScreenshotReceived)
     }
+
+    internal fun stopMirroring() = mirrorStop.stop()
 
     override fun close() {
         /*
@@ -167,26 +173,24 @@ class ImageReaderScreenshotService(private val colorManager: ColorManager, priva
             return
         }
 
-        /*
-         * Happens before taking the lock: a script thread waiting for the first frame has to be
-         * let go before it can hand the lock over.
-         */
-        firstFrame.countDown()
-
-        synchronized(lock) {
-            bufferMat.release()
-            grayscaleMat.release()
-            grayscalePattern.close()
-            colorMat.release()
-            colorPattern.close()
-
-            mirror.close()
-
-            imageReader.close()
+        try {
+            stopMirroring()
+        } finally {
+            synchronized(lock) {
+                bufferMat.release()
+                grayscaleMat.release()
+                grayscalePattern.close()
+                colorMat.release()
+                colorPattern.close()
+                imageReader.close()
+            }
         }
     }
 
-    override fun startRecording() = mirror.startRecording()
+    override fun startRecording() = synchronized(lock) {
+        if (mirrorStop.requested) throw KnownException(mirror.stoppedReason)
+        mirror.startRecording()
+    }
 
     companion object {
         private const val FIRST_FRAME_TIMEOUT_SECONDS = 3L

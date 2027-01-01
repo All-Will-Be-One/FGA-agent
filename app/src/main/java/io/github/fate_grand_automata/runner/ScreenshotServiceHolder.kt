@@ -117,6 +117,11 @@ class ScreenshotServiceHolder @Inject constructor(
         )
     }
 
+    fun stopMediaProjection() {
+        // Only the MediaProjection path exposes an ImageReader directly.
+        (screenshotService as? ImageReaderScreenshotService)?.stopMirroring()
+    }
+
     override fun close() {
         screenshotService?.close()
         screenshotService = null

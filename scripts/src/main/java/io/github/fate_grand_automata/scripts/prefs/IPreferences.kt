@@ -22,6 +22,7 @@ interface IPreferences {
     val useShizuku: Boolean
     val recordScreen: Boolean
     val skillDelay: Duration
+    val masterSkillDelay: Duration
     val screenshotDrops: Boolean
     val screenshotDropsUnmodified: Boolean
     val screenshotBond: Boolean

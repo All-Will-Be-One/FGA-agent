@@ -38,6 +38,14 @@ class ScriptRunnerServiceController @Inject constructor(
 ) {
     private val screenOffReceiver = ScreenOffReceiver()
 
+    fun onStopRequested() {
+        scriptManager.stopScript()
+        // Android 10–13 needs the virtual display released before leaving the foreground.
+        // ScriptManager retains the borrowed screenshot buffers until the native run drains.
+        runCatching { screenshotServiceHolder.stopMediaProjection() }
+            .onFailure { Timber.w(it, "Unable to stop projection before leaving the foreground") }
+    }
+
     fun onDestroy() {
         Timber.i("Script runner service destroyed")
         io.github.fate_grand_automata.automation.AutomationBridge.detach(scriptManager)
